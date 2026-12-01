@@ -15,12 +15,19 @@ module User::Bot
     end
 
     def authenticate_bot(bot_key)
-      bot_id, bot_token = bot_key.split("-")
-      active_bots.find_by(id: bot_id, bot_token: bot_token)
+      bot_id, provided_token = bot_key.split("-", 2)
+      return nil unless bot_id.present? && provided_token.present?
+
+      # Step 1: look up the bot record by ID only (safe — integer comparison)
+      bot = active_bots.find_by(id: bot_id)
+      return nil unless bot
+
+      # Step 2: constant-time comparison prevents timing oracle attacks
+      bot.bot_token&.then { |t| ActiveSupport::SecurityUtils.secure_compare(t, provided_token) } ? bot : nil
     end
 
     def generate_bot_token
-      SecureRandom.alphanumeric(12)
+      SecureRandom.hex(16) # 32 hex chars, ~128 bits of entropy
     end
   end
 

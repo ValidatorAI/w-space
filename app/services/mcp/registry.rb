@@ -69,6 +69,18 @@ module Mcp
 
       Mcp::CallLogger.wrap(tool_name: name, jsonrpc_id: jsonrpc_id, params: args) do
         tool.call(args)
+      end.tap do |result|
+        # Capture fleet cost metadata after tool execution
+        duration_ms = result.is_a?(Hash) ? self.class.extract_duration_from_result(result) : 0
+        FleetCost::CaptureService.record(
+          tool_name: name,
+          params: args,
+          result: result,
+          duration_ms: duration_ms,
+          agent_id: nil,     # resolved at caller level
+          project_id: nil,   # resolved at caller level
+          jsonrpc_id: jsonrpc_id
+        )
       end
     end
 
@@ -86,6 +98,17 @@ module Mcp
 
     def self.call_tool(name, args = {}, scope: :all, jsonrpc_id: nil)
       instance.call_tool(name, args, scope: scope, jsonrpc_id: jsonrpc_id)
+    end
+
+    # Extract duration_ms from a tool result's content text (if present)
+    def self.extract_duration_from_result(result)
+      return 0 unless result.is_a?(Hash) && result[:content].is_a?(Array)
+
+      text = result[:content].map { |c| c[:text] || c["text"] }.join("\n")
+      return 0 unless text.include?("duration_ms")
+
+      match = text.match(/"duration_ms"\s*:\s*(\d+)/)
+      match ? match[1].to_i : 0
     end
 
     def self.reset!

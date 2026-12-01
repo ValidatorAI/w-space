@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_19_000000) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_050341) do
   create_table "accounts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "custom_styles"
@@ -306,6 +306,41 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_19_000000) do
     t.index ["project_id"], name: "index_file_reservations_on_project_id"
   end
 
+  create_table "fleet_agents", force: :cascade do |t|
+    t.integer "ai_profile_id"
+    t.string "name"
+    t.string "profile_key"
+    t.string "status"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "project_id"
+    t.index ["ai_profile_id", "project_id"], name: "idx_fleet_agents_on_ai_profile_and_project", unique: true
+    t.index ["profile_key"], name: "index_fleet_agents_on_profile_key"
+    t.index ["project_id"], name: "index_fleet_agents_on_project_id"
+    t.index ["status"], name: "index_fleet_agents_on_status"
+  end
+
+  create_table "fleet_cost_receipts", force: :cascade do |t|
+    t.string "event_type"
+    t.integer "agent_id"
+    t.integer "project_id"
+    t.string "tool_name"
+    t.integer "token_input"
+    t.integer "token_output"
+    t.text "usd_cost"
+    t.integer "duration_ms"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agent_id"], name: "idx_fleet_cost_receipts_on_agent_id"
+    t.index ["project_id", "created_at"], name: "idx_fleet_cost_receipts_on_project_and_created"
+    t.index ["project_id"], name: "idx_fleet_cost_receipts_on_project_id"
+    t.index ["tool_name"], name: "idx_fleet_cost_receipts_on_tool_name"
+  end
+
+# Could not dump table "fleet_cost_receipts_fix" because of following StandardError
+#   Unknown type 'NUM' for column 'created_at'
+
+
   create_table "mcp_call_logs", force: :cascade do |t|
     t.string "jsonrpc_id"
     t.string "tool_call_name", null: false
@@ -317,6 +352,14 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_19_000000) do
     t.integer "duration_ms"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "agent_id"
+    t.integer "project_id"
+    t.decimal "usd_cost", precision: 10, scale: 6, default: "0.0"
+    t.integer "token_input"
+    t.integer "token_output"
+    t.index ["agent_id"], name: "index_mcp_call_logs_on_agent_id"
+    t.index ["project_id", "created_at"], name: "index_mcp_call_logs_on_project_id_and_created_at"
+    t.index ["project_id"], name: "index_mcp_call_logs_on_project_id"
   end
 
   create_table "mcp_exceptions", force: :cascade do |t|
@@ -838,6 +881,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_19_000000) do
   add_foreign_key "decision_rooms", "project_adrs"
   add_foreign_key "decision_rooms", "rooms"
   add_foreign_key "file_reservations", "projects"
+  add_foreign_key "fleet_agents", "projects"
   add_foreign_key "message_analysis", "messages"
   add_foreign_key "message_topics", "messages"
   add_foreign_key "message_topics", "topics"

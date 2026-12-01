@@ -1,0 +1,13 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  ai_profile_id: 1
+  name: MyString
+  profile_key: MyString
+  status: MyString
+
+two:
+  ai_profile_id: 1
+  name: MyString
+  profile_key: MyString
+  status: MyString

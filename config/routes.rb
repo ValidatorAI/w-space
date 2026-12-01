@@ -317,6 +317,10 @@ Rails.application.routes.draw do
         resources :todos, only: %i[ index show create update destroy ], controller: "project_todos"
         resources :project_milestones, only: %i[ index show create update destroy ]
         resources :milestones, only: %i[ index show create update destroy ], controller: "project_milestones"
+
+        # Fleet Cost Tracking API (Milestone M3)
+        get "/fleet_cost/costs", to: "fleet_cost#costs", as: :fleet_cost_costs
+        get "/fleet_cost/agents/:agent_id", to: "fleet_cost#agent_detail", as: :fleet_cost_agent_detail
       end
     end
   end

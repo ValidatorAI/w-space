@@ -64,11 +64,8 @@ module Api
 
       def user_params
         payload = params.fetch(:user, params)
+        # Role management requires dedicated admin auth — never accept it via user_params
         attrs = payload.to_h.slice("name", "display_name", "email_address", "password")
-
-        role_value = payload[:role].to_s.strip
-        attrs["role"] = role_value if role_value.present? && User.roles.key?(role_value)
-
         attrs.with_indifferent_access
       end
   end

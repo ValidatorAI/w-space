@@ -5,7 +5,9 @@ class FirstRun
 
   DEFAULT_ADMIN_NAME = ENV.fetch("DEFAULT_ADMIN_NAME", "Admin").presence || "Admin"
   DEFAULT_ADMIN_EMAIL = ENV.fetch("DEFAULT_ADMIN_EMAIL", "admin@pwrwork.local").presence || "admin@pwrwork.local"
-  DEFAULT_ADMIN_PASSWORD = ENV.fetch("DEFAULT_ADMIN_PASSWORD", "pwrpassword").presence || "pwrpassword"
+  _pw = ENV.fetch("DEFAULT_ADMIN_PASSWORD", "")
+  raise "DEFAULT_ADMIN_PASSWORD must be set via environment variable (non-empty)" if _pw.blank?
+  DEFAULT_ADMIN_PASSWORD = _pw
 
   HUMAN_OVERSEER_NAME = DEFAULT_ADMIN_NAME
   HUMAN_OVERSEER_EMAIL = DEFAULT_ADMIN_EMAIL
