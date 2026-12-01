@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+namespace :projects do
+  desc "Audit and log events fired for active projects within the configured cron interval (hours)"
+  task :audit_events, [ :interval_hours ] => :environment do |_t, args|
+    interval_hours = args[:interval_hours]
+    Projects::EventAuditService.call(interval_hours: interval_hours)
+  end
+end
+
+namespace :cron do
+  desc "Daily project event audit cron (interval configurable via PROJECT_EVENT_CRON_INTERVAL_HOURS)"
+  task daily_project_events: "projects:audit_events"
+end

@@ -17,6 +17,11 @@
 #   # Every 1 second - dispatch the next undispatched AI task to Hermes via the configured profile
 #   * * * * * cd /path/to/app && AI_TASK_DISPATCH_INTERVAL_SECONDS=1 bin/rails runner "AiTaskDispatchPollJob.perform_later"
 #
+#   # Daily (or every N hours) - audit active projects for fired events within the interval
+#   0 * * * * cd /path/to/app && bin/rake projects:audit_events
+#   # or with custom interval override:
+#   # 0 0 * * * cd /path/to/app && PROJECT_EVENT_CRON_INTERVAL_HOURS=24 bin/rails runner "Projects::EventAuditJob.perform_later"
+#
 # == Resque Scheduler ==
 #
 #   # config/resque_schedule.yml
@@ -38,6 +43,12 @@
 #     queue: default
 #     description: "Reconcile stale output event dispatch groups and query Hermes status"
 #
+#   project_event_audit:
+#     cron: "0 0 * * *"
+#     class: Projects::EventAuditJob
+#     queue: default
+#     description: "Audit active projects and log events fired during the interval"
+#
 # == Solid Queue (Rails 8+) ==
 #
 #   # config/recurring.yml
@@ -52,6 +63,10 @@
 #   output_events_reconcile_dispatches:
 #     schedule: every minute
 #     class: OutputEvents::ReconcileDispatchesJob
+#
+#   project_event_audit:
+#     schedule: every day
+#     class: Projects::EventAuditJob
 
 Rails.application.config.to_prepare do
   if defined?(SolidQueue) && Rails.application.config.active_job.queue_adapter == :solid_queue

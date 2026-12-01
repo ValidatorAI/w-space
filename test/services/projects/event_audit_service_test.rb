@@ -1,0 +1,145 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Projects::EventAuditServiceTest < ActiveSupport::TestCase
+  setup do
+    @active_project = Project.create!(
+      name: "Active Audit Project",
+      path: "/tmp/active-audit-#{SecureRandom.hex(6)}"
+    )
+    @active_project.ensure_project_room!
+
+    @archived_project = Project.create!(
+      name: "Archived Audit Project",
+      path: "/tmp/archived-audit-#{SecureRandom.hex(6)}"
+    )
+    archived_room = @archived_project.ensure_project_room!
+    archived_room.archive!
+
+    @project_without_events = Project.create!(
+      name: "Quiet Audit Project",
+      path: "/tmp/quiet-audit-#{SecureRandom.hex(6)}"
+    )
+    @project_without_events.ensure_project_room!
+  end
+
+  test "audits active projects and logs events within the interval" do
+    event = OutputEvent.create!(
+      event_type: "project_updated",
+      event_id: @active_project.id,
+      event_data: {
+        "target_type" => "Project",
+        "changed_fields" => [ "name" ],
+        "actor" => { "username" => "admin" }
+      },
+      created_at: 2.hours.ago
+    )
+
+    io = StringIO.new
+    result = Projects::EventAuditService.call(interval_hours: 24, output: io)
+
+    assert_equal 24.0, result[:interval_hours]
+    assert_equal 1, result[:projects_with_events_count]
+    assert_equal @active_project.id, result[:projects].first[:project_id]
+    assert_equal 1, result[:projects].first[:events_count]
+
+    output_str = io.string
+    assert_includes output_str, "[ProjectEventAudit] Active Project 'Active Audit Project'"
+    assert_includes output_str, "Event: project_updated"
+    assert_includes output_str, "Actor: admin"
+    assert_not_includes output_str, "Quiet Audit Project"
+    assert_not_includes output_str, "Archived Audit Project"
+  end
+
+  test "ignores events outside the interval window" do
+    OutputEvent.create!(
+      event_type: "project_updated",
+      event_id: @active_project.id,
+      event_data: { "target_type" => "Project" },
+      created_at: 30.hours.ago
+    )
+
+    io = StringIO.new
+    result = Projects::EventAuditService.call(interval_hours: 24, output: io)
+
+    assert_equal 0, result[:projects_with_events_count]
+    assert_empty result[:projects]
+    assert_empty io.string
+  end
+
+  test "excludes archived projects even if they have events in interval" do
+    OutputEvent.create!(
+      event_type: "project_updated",
+      event_id: @archived_project.id,
+      event_data: { "target_type" => "Project" },
+      created_at: 1.hour.ago
+    )
+
+    io = StringIO.new
+    result = Projects::EventAuditService.call(interval_hours: 24, output: io)
+
+    assert_equal 0, result[:projects_with_events_count]
+    assert_empty result[:projects]
+    assert_not_includes io.string, "Archived Audit Project"
+  end
+
+  test "captures events related to project rooms including messages and approvals" do
+    project_room = @active_project.project_room
+    user = users(:david)
+
+    # 1. Message created event
+    OutputEvent.create!(
+      event_type: "message_created",
+      event_id: 101,
+      event_data: {
+        "target_type" => "Message",
+        "room_id" => project_room.id,
+        "content" => "Hey team, project update!",
+        "actor" => { "username" => user.name }
+      },
+      created_at: 30.minutes.ago
+    )
+
+    # 2. Decision approved event
+    OutputEvent.create!(
+      event_type: "decision_approved",
+      event_id: 202,
+      event_data: {
+        "target_type" => "ApprovalRequest",
+        "room_id" => project_room.id,
+        "content" => "Approve release branch",
+        "status" => "approved",
+        "actor" => { "username" => user.name }
+      },
+      created_at: 15.minutes.ago
+    )
+
+    io = StringIO.new
+    result = Projects::EventAuditService.call(interval_hours: 24, output: io)
+
+    assert_equal 1, result[:projects_with_events_count]
+    assert_equal 2, result[:projects].first[:events_count]
+    assert_includes io.string, "Event: message_created"
+    assert_includes io.string, "Hey team, project update!"
+    assert_includes io.string, "Event: decision_approved"
+    assert_includes io.string, "Approve release branch"
+  end
+
+  test "reads interval from environment variable when not explicitly passed" do
+    with_env("PROJECT_EVENT_CRON_INTERVAL_HOURS" => "6") do
+      service = Projects::EventAuditService.new
+      assert_equal 6.0, service.interval_hours
+    end
+  end
+
+  private
+
+  def with_env(vars)
+    old = {}
+    vars.each { |k, v| old[k] = ENV[k]; ENV[k] = v }
+    yield
+  ensure
+    old.each { |k, v| ENV[k] = v }
+  end
+end

@@ -1,0 +1,20 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../config/environment"
+
+interval_hours = ENV.fetch("PROJECT_EVENT_CRON_INTERVAL_HOURS", "24").to_f
+interval_hours = 24.0 if interval_hours <= 0
+interval_seconds = interval_hours * 3600.0
+
+puts "[ProjectEventCronLoop] Starting project event audit loop (interval: #{interval_hours} hours)..."
+
+loop do
+  begin
+    Projects::EventAuditJob.perform_now(interval_hours: interval_hours)
+  rescue StandardError => e
+    Rails.logger.warn("[ProjectEventCronLoop] cycle failed: #{e.class}: #{e.message}")
+  end
+
+  sleep interval_seconds
+end
