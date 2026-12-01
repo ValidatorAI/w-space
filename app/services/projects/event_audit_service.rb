@@ -8,6 +8,10 @@ module Projects
       def call(interval_hours: nil, output: $stdout)
         new(interval_hours: interval_hours, output: output).call
       end
+
+      def events_for_project(project_id, start_date, end_date = Time.current)
+        Projects::EventQueryService.call(project_id, start_date, end_date)
+      end
     end
 
     attr_reader :interval_hours, :output
