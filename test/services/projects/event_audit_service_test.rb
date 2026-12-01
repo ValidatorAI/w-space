@@ -166,6 +166,32 @@ class Projects::EventAuditServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "recheck_prompt reads from RECHECK_PROMPT and recheck_prompt environment variables" do
+    with_env("RECHECK_PROMPT" => "Audit and recheck project status", "recheck_prompt" => nil) do
+      assert_equal "Audit and recheck project status", Projects::EventAuditService.recheck_prompt
+    end
+
+    with_env("RECHECK_PROMPT" => nil, "recheck_prompt" => "Audit from lowercase env var") do
+      assert_equal "Audit from lowercase env var", Projects::EventAuditService.recheck_prompt
+    end
+  end
+
+  test "call includes recheck_prompt in result" do
+    OutputEvent.create!(
+      event_type: "project_updated",
+      event_id: @active_project.id,
+      event_data: { "target_type" => "Project" },
+      created_at: 1.hour.ago
+    )
+
+    with_env("RECHECK_PROMPT" => "Review project events") do
+      io = StringIO.new
+      result = Projects::EventAuditService.call(interval_hours: 24, output: io)
+      assert_equal "Review project events", result[:recheck_prompt]
+      assert_equal "Review project events", result[:projects].first[:recheck_prompt]
+    end
+  end
+
   private
 
   def with_env(vars)

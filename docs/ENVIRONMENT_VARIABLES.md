@@ -42,6 +42,7 @@ The app uses these values at boot time and in the runtime services.
 | `RESTART_TRIGGER_PATH` | No | `tmp/restart.txt` | Restart trigger file path. |
 | `PROJECT_EVENT_CRON_INTERVAL_HOURS` | No | `24` | Interval in hours for the project event audit cron. |
 | `ENABLE_PROJECT_EVENT_CRON` | No | `true` | Enables or disables the project event audit cron and in-app background runner loop. |
+| `RECHECK_PROMPT` | No | none | Recheck prompt used during project event audits (also accepts lowercase `recheck_prompt`). |
 | `DISABLE_API_ROUTES` | No | `true` | Controls whether API routes are disabled. |
 | `MCP_AUTH_TOKEN` | Yes when MCP auth is enabled | none | Shared secret for protected MCP routes. |
 | `OUTPUT_MESSAGE_PROFILE` | No | `HERMES_DEFAULT_PROFILE` | Event output profile for messages. |

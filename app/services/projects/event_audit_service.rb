@@ -14,7 +14,11 @@ module Projects
         ActiveModel::Type::Boolean.new.cast(raw)
       end
 
-      def call(interval_hours: nil, output: $stdout, force: false)
+      def recheck_prompt
+        ENV["RECHECK_PROMPT"].presence || ENV["recheck_prompt"].presence
+      end
+
+      def call(interval_hours: nil, output: $stdout, force: false, recheck_prompt: nil)
         unless force || enabled?
           message = "[ProjectEventAudit] Skipped: project event cron is disabled (ENABLE_PROJECT_EVENT_CRON=false)."
           if output.respond_to?(:puts)
@@ -30,7 +34,7 @@ module Projects
           }
         end
 
-        new(interval_hours: interval_hours, output: output).call
+        new(interval_hours: interval_hours, output: output, recheck_prompt: recheck_prompt).call
       end
 
       def events_for_project(project_id, start_date, end_date = Time.current)
@@ -38,11 +42,12 @@ module Projects
       end
     end
 
-    attr_reader :interval_hours, :output
+    attr_reader :interval_hours, :output, :recheck_prompt
 
-    def initialize(interval_hours: nil, output: $stdout)
+    def initialize(interval_hours: nil, output: $stdout, recheck_prompt: nil)
       @interval_hours = resolve_interval_hours(interval_hours)
       @output = output
+      @recheck_prompt = recheck_prompt.presence || self.class.recheck_prompt
     end
 
     def call
@@ -72,7 +77,8 @@ module Projects
           project_name: project.display_name,
           project_slug: project.slug,
           events_count: events.size,
-          events: events
+          events: events,
+          recheck_prompt: recheck_prompt
         }
       end
 
@@ -82,6 +88,7 @@ module Projects
         window_end: window_end,
         total_active_projects: active_projects.size,
         projects_with_events_count: audit_results.size,
+        recheck_prompt: recheck_prompt,
         projects: audit_results
       }
     end
