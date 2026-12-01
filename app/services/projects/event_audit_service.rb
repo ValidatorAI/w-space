@@ -18,7 +18,7 @@ module Projects
         ENV["RECHECK_PROMPT"].presence || ENV["recheck_prompt"].presence
       end
 
-      def call(interval_hours: nil, output: $stdout, force: false, recheck_prompt: nil)
+      def call(interval_hours: nil, output: $stdout, force: false, recheck_prompt: nil, dispatch: true, hermes_client: nil)
         unless force || enabled?
           message = "[ProjectEventAudit] Skipped: project event cron is disabled (ENABLE_PROJECT_EVENT_CRON=false)."
           if output.respond_to?(:puts)
@@ -34,7 +34,13 @@ module Projects
           }
         end
 
-        new(interval_hours: interval_hours, output: output, recheck_prompt: recheck_prompt).call
+        new(
+          interval_hours: interval_hours,
+          output: output,
+          recheck_prompt: recheck_prompt,
+          dispatch: dispatch,
+          hermes_client: hermes_client
+        ).call
       end
 
       def events_for_project(project_id, start_date, end_date = Time.current)
@@ -42,12 +48,14 @@ module Projects
       end
     end
 
-    attr_reader :interval_hours, :output, :recheck_prompt
+    attr_reader :interval_hours, :output, :recheck_prompt, :dispatch, :hermes_client
 
-    def initialize(interval_hours: nil, output: $stdout, recheck_prompt: nil)
+    def initialize(interval_hours: nil, output: $stdout, recheck_prompt: nil, dispatch: true, hermes_client: nil)
       @interval_hours = resolve_interval_hours(interval_hours)
       @output = output
       @recheck_prompt = recheck_prompt.presence || self.class.recheck_prompt
+      @dispatch = dispatch
+      @hermes_client = hermes_client
     end
 
     def call
@@ -55,22 +63,21 @@ module Projects
       window_start = interval_hours.hours.ago
 
       active_projects = load_active_projects
-      recent_events = OutputEvent.where(created_at: window_start..window_end).order(created_at: :asc).to_a
 
-      # Group events by resolved project_id
-      events_by_project = Hash.new { |h, k| h[k] = [] }
-      recent_events.each do |event|
-        pid = resolve_event_project_id(event)
-        events_by_project[pid] << event if pid.present?
-      end
+      log_active_projects_summary(active_projects)
 
       audit_results = []
 
       active_projects.each do |project|
-        events = events_by_project[project.id]
+        events = self.class.events_for_project(project.id, window_start, window_end)
         next if events.empty?
 
         log_project_events(project: project, events: events, window_start: window_start, window_end: window_end)
+
+        dispatch_result = nil
+        if dispatch
+          dispatch_result = dispatch_project_events_to_hermes(project: project, events: events)
+        end
 
         audit_results << {
           project_id: project.id,
@@ -78,7 +85,9 @@ module Projects
           project_slug: project.slug,
           events_count: events.size,
           events: events,
-          recheck_prompt: recheck_prompt
+          recheck_prompt: recheck_prompt,
+          dispatched: dispatch_result&.dig(:success) || false,
+          dispatch_result: dispatch_result
         }
       end
 
@@ -91,6 +100,107 @@ module Projects
         recheck_prompt: recheck_prompt,
         projects: audit_results
       }
+    end
+
+    private
+
+    def workspace_profile
+      ENV["OUTPUT_WORKSPACE_PROFILE"].presence || "workspace"
+    end
+
+    def dispatch_project_events_to_hermes(project:, events:)
+      client = hermes_client || Hermes::Client.new
+      profile = workspace_profile
+      message_content = build_recheck_message(project: project, events: events)
+
+      payload = {
+        messages: [
+          {
+            role: "user",
+            content: message_content
+          }
+        ]
+      }
+
+      timeout = Hermes.configuration.dispatch_timeout
+
+      response = client.chat_completions(payload, profile: profile, timeout: timeout)
+
+      log_dispatch_success(project: project, profile: profile, events_count: events.size)
+
+      {
+        success: true,
+        profile: profile,
+        response: response
+      }
+    rescue StandardError => e
+      log_dispatch_error(project: project, error: e)
+      {
+        success: false,
+        profile: profile,
+        error: e.message,
+        error_class: e.class.name
+      }
+    end
+
+    def build_recheck_message(project:, events:)
+      prefix = recheck_prompt.presence || "Review recent project events and summarize status or blockers."
+
+      lines = [
+        prefix,
+        "",
+        "Project: #{project.display_name} (ID: #{project.id}, Slug: #{project.slug})",
+        "Recent Events Count: #{events.size} in past #{interval_hours} hour(s)",
+        "",
+        "Events:"
+      ]
+
+      events.each_with_index do |event, index|
+        lines << decode_event_to_string(event, index + 1)
+      end
+
+      lines.join("\n")
+    end
+
+    def decode_event_to_string(event, index)
+      occurred_at = event.created_at&.utc&.iso8601 || "unknown"
+      payload_str = event.event_data.is_a?(Hash) ? event.event_data.to_json : event.event_data.to_s
+      target_type = event.event_data.is_a?(Hash) ? (event.event_data["target_type"] || "N/A") : "N/A"
+
+      "#{index}. [#{occurred_at}] Event ID: #{event.id} | Type: #{event.event_type} | Target: #{target_type}\n   Payload: #{payload_str}"
+    end
+
+    def log_active_projects_summary(active_projects)
+      summary = if active_projects.any?
+        projects_list = active_projects.map { |p| "#{p.display_name} (ID: #{p.id}, Slug: #{p.slug})" }.join(", ")
+        "[ProjectEventAudit] Active project(s) to inspect (#{active_projects.size}): #{projects_list}"
+      else
+        "[ProjectEventAudit] No active projects found."
+      end
+
+      if output.respond_to?(:puts)
+        output.puts(summary)
+      else
+        Rails.logger.info(summary)
+      end
+    end
+
+    def log_dispatch_success(project:, profile:, events_count:)
+      msg = "[ProjectEventAudit] Dispatched #{events_count} event(s) for project '#{project.display_name}' (ID: #{project.id}) to Hermes workspace profile '#{profile}'."
+      if output.respond_to?(:puts)
+        output.puts(msg)
+      else
+        Rails.logger.info(msg)
+      end
+    end
+
+    def log_dispatch_error(project:, error:)
+      msg = "[ProjectEventAudit] Failed to dispatch events to Hermes for project '#{project.display_name}' (ID: #{project.id}): #{error.class}: #{error.message}"
+      if output.respond_to?(:puts)
+        output.puts(msg)
+      else
+        Rails.logger.error(msg)
+      end
     end
 
     private
