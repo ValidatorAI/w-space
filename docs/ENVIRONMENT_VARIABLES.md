@@ -40,6 +40,8 @@ The app uses these values at boot time and in the runtime services.
 | `HERMES_EVENT_MAX_ATTACHMENTS` | No | `5` | Max attachments per outbound event. |
 | `HERMES_EVENT_MAX_ATTACHMENT_BYTES` | No | `20971520` | Max attachment size in bytes. |
 | `RESTART_TRIGGER_PATH` | No | `tmp/restart.txt` | Restart trigger file path. |
+| `PROJECT_EVENT_CRON_INTERVAL_HOURS` | No | `24` | Interval in hours for the project event audit cron. |
+| `ENABLE_PROJECT_EVENT_CRON` | No | `true` | Enables or disables the project event audit cron and in-app background runner loop. |
 | `DISABLE_API_ROUTES` | No | `true` | Controls whether API routes are disabled. |
 | `MCP_AUTH_TOKEN` | Yes when MCP auth is enabled | none | Shared secret for protected MCP routes. |
 | `OUTPUT_MESSAGE_PROFILE` | No | `HERMES_DEFAULT_PROFILE` | Event output profile for messages. |

@@ -133,6 +133,39 @@ class Projects::EventAuditServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "enabled? checks ENABLE_PROJECT_EVENT_CRON" do
+    with_env("ENABLE_PROJECT_EVENT_CRON" => "false") do
+      assert_not Projects::EventAuditService.enabled?
+    end
+
+    with_env("ENABLE_PROJECT_EVENT_CRON" => "true") do
+      assert Projects::EventAuditService.enabled?
+    end
+  end
+
+  test "call skips execution when disabled unless force is true" do
+    OutputEvent.create!(
+      event_type: "project_updated",
+      event_id: @active_project.id,
+      event_data: { "target_type" => "Project" },
+      created_at: 1.hour.ago
+    )
+
+    with_env("ENABLE_PROJECT_EVENT_CRON" => "false") do
+      io = StringIO.new
+      result = Projects::EventAuditService.call(interval_hours: 24, output: io)
+      assert_equal false, result[:enabled]
+      assert_equal 0, result[:projects_with_events_count]
+      assert_includes io.string, "disabled"
+
+      # With force: true
+      io2 = StringIO.new
+      result2 = Projects::EventAuditService.call(interval_hours: 24, output: io2, force: true)
+      assert_equal 1, result2[:projects_with_events_count]
+      assert_includes io2.string, "Active Audit Project"
+    end
+  end
+
   private
 
   def with_env(vars)

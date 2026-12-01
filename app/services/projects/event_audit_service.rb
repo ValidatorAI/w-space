@@ -5,7 +5,31 @@ module Projects
     DEFAULT_INTERVAL_HOURS = 24.0
 
     class << self
-      def call(interval_hours: nil, output: $stdout)
+      def enabled?
+        raw = ENV["ENABLE_PROJECT_EVENT_CRON"]
+        raw = ENV["ENABLE_PROJECT_EVENT_CRON_LOOP"] if raw.nil?
+        raw = ENV["PROJECT_EVENT_CRON_ENABLED"] if raw.nil?
+        return true if raw.nil?
+
+        ActiveModel::Type::Boolean.new.cast(raw)
+      end
+
+      def call(interval_hours: nil, output: $stdout, force: false)
+        unless force || enabled?
+          message = "[ProjectEventAudit] Skipped: project event cron is disabled (ENABLE_PROJECT_EVENT_CRON=false)."
+          if output.respond_to?(:puts)
+            output.puts(message)
+          else
+            Rails.logger.info(message)
+          end
+          return {
+            enabled: false,
+            message: message,
+            projects_with_events_count: 0,
+            projects: []
+          }
+        end
+
         new(interval_hours: interval_hours, output: output).call
       end
 

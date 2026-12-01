@@ -2,9 +2,10 @@
 
 namespace :projects do
   desc "Audit and log events fired for active projects within the configured cron interval (hours)"
-  task :audit_events, [ :interval_hours ] => :environment do |_t, args|
+  task :audit_events, [ :interval_hours, :force ] => :environment do |_t, args|
     interval_hours = args[:interval_hours]
-    Projects::EventAuditService.call(interval_hours: interval_hours)
+    force = ActiveModel::Type::Boolean.new.cast(args[:force]) || false
+    Projects::EventAuditService.call(interval_hours: interval_hours, force: force)
   end
 end
 

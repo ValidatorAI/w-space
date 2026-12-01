@@ -15,12 +15,20 @@ class ProjectEventCronLoopTest < ActiveSupport::TestCase
     end
   end
 
-  test "enabled? checks ENABLE_PROJECT_EVENT_CRON_LOOP" do
-    with_env("ENABLE_PROJECT_EVENT_CRON_LOOP" => "false") do
+  test "enabled? checks ENABLE_PROJECT_EVENT_CRON and legacy ENABLE_PROJECT_EVENT_CRON_LOOP" do
+    with_env("ENABLE_PROJECT_EVENT_CRON" => "false") do
       assert_not ProjectEventCronLoop.enabled?
     end
 
-    with_env("ENABLE_PROJECT_EVENT_CRON_LOOP" => "true") do
+    with_env("ENABLE_PROJECT_EVENT_CRON" => "true") do
+      assert ProjectEventCronLoop.enabled?
+    end
+
+    with_env("ENABLE_PROJECT_EVENT_CRON" => nil, "ENABLE_PROJECT_EVENT_CRON_LOOP" => "false") do
+      assert_not ProjectEventCronLoop.enabled?
+    end
+
+    with_env("ENABLE_PROJECT_EVENT_CRON" => nil, "ENABLE_PROJECT_EVENT_CRON_LOOP" => "true") do
       assert ProjectEventCronLoop.enabled?
     end
   end

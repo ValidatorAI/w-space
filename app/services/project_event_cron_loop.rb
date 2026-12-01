@@ -40,7 +40,7 @@ class ProjectEventCronLoop
     end
 
     def enabled?
-      ActiveModel::Type::Boolean.new.cast(ENV.fetch("ENABLE_PROJECT_EVENT_CRON_LOOP", "true"))
+      Projects::EventAuditService.enabled?
     end
 
     def resolve_interval_hours

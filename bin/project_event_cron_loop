@@ -3,6 +3,11 @@
 
 require_relative "../config/environment"
 
+unless Projects::EventAuditService.enabled?
+  puts "[ProjectEventCronLoop] Project event cron is disabled (ENABLE_PROJECT_EVENT_CRON=false). Exiting."
+  exit 0
+end
+
 interval_hours = ENV.fetch("PROJECT_EVENT_CRON_INTERVAL_HOURS", "24").to_f
 interval_hours = 24.0 if interval_hours <= 0
 interval_seconds = interval_hours * 3600.0
