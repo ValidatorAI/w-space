@@ -24,7 +24,7 @@ class Users::Projects::ActionItemsController < ApplicationController
         )
       end
       format.html do
-        if BigBlueButtonService.configured?
+        if MeetingProvider.configured?
           redirect_to user_company_project_all_hands_path(user_id: "me", id: @project.id)
         else
           redirect_to user_company_project_overview_path(user_id: "me", id: @project.id)

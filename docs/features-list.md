@@ -78,8 +78,8 @@ Excluded:
 | New project | `/users/me/company/projects/new` | Project creation with membership/channel setup inputs | Provides a structured project initialization flow |
 | Project overview | `/users/me/company/projects/:id/overview` | Metrics, objectives, contributors, channels/resources, attention summaries | Gives a single cockpit view of project state |
 | Project status | `/users/me/company/projects/:id/status` | Bottlenecks, todos, decisions, knowledge status cards | Supports delivery-health monitoring and alignment |
-| Project all-hands | `/users/me/company/projects/:id/all-hands` | Meeting-oriented workspace for project takeaways/actions/decisions (conditionally visible when `BBB_SECRET` is configured) | Enables synchronous team/project coordination |
-| Meeting detail | `/meeting/:id` | Active meeting display and participation view (requires `BBB_SECRET`) | Supports session-based all-hands execution |
+| Project all-hands | `/users/me/company/projects/:id/all-hands` | Meeting-oriented workspace for project takeaways/actions/decisions (conditionally visible when Google Meet or BigBlueButton is configured) | Enables synchronous team/project coordination |
+| Meeting detail | `/meeting/:id` | Active meeting display and participation view (supports Google Meet and BigBlueButton) | Supports session-based all-hands execution |
 | Project knowledge | `/users/me/company/projects/:id/knowledge` | Knowledge surface for notes, assets, ADRs, directory and activity | Consolidates long-lived project context and evidence |
 | Knowledge file view | `/users/me/company/projects/:id/knowledge/file` | File-focused knowledge rendering/sub-view | Allows focused review of a selected knowledge artifact |
 

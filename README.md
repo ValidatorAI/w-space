@@ -36,7 +36,7 @@ _Room pages keep conversation, decisions, and context in one place so execution 
 <p align="center">
 	<img src="images/meetings.png" alt="All-hands meeting page with takeaways, action items, and decision support" width="92%">
 </p>
-<p align="center"><em>All-hands pages translate coordination meetings into actionable, trackable outcomes. (Optional feature: activated when <code>BBB_SECRET</code> is configured).</em></p>
+<p align="center"><em>All-hands pages translate coordination meetings into actionable, trackable outcomes. (Optional feature: activated when Google Meet or BigBlueButton is configured).</em></p>
 
 ## Architecture At A Glance
 

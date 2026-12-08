@@ -253,7 +253,7 @@
                   <span>📊</span>
                   <span>Project Status &amp; Alignment</span>
                 <% end %>
-                <% if BigBlueButtonService.configured? %>
+                <% if MeetingProvider.configured? %>
                   <%= link_to user_company_project_all_hands_path(user_id: "me", id: @project.id), class: "project-overview-link" do %>
                     <span>🗣️</span>
                     <span>Project All-Hands</span>

@@ -191,7 +191,7 @@ module Searches
         routes = Rails.application.routes.url_helpers
         type_name = type.to_s
 
-        all_hands_target = if BigBlueButtonService.configured?
+        all_hands_target = if MeetingProvider.configured?
           :user_company_project_all_hands_path
         else
           :user_company_project_overview_path

@@ -237,9 +237,9 @@ class Users::ProjectsController < ApplicationController
     end
 
     def ensure_all_hands_enabled
-      return if BigBlueButtonService.configured?
+      return if MeetingProvider.configured?
 
-      message = "All-Hands is disabled because BigBlueButton is not configured."
+      message = "All-Hands is disabled because no meeting provider is configured."
 
       respond_to do |format|
         format.html { redirect_to user_company_project_overview_path(user_id: "me", id: @project.id), alert: message }

@@ -491,41 +491,41 @@ class Users::ProjectsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "all hands redirects to overview when BigBlueButton is not configured" do
+  test "all hands redirects to overview when no meeting provider is configured" do
     project = create_project_for(users(:david))
-    BigBlueButtonService.stubs(:configured?).returns(false)
+    MeetingProvider.stubs(:configured?).returns(false)
 
     get user_company_project_all_hands_url(id: project.id)
 
     assert_redirected_to user_company_project_overview_url(id: project.id)
-    assert_equal "All-Hands is disabled because BigBlueButton is not configured.", flash[:alert]
+    assert_equal "All-Hands is disabled because no meeting provider is configured.", flash[:alert]
   end
 
-  test "overview conditionally displays All-Hands link depending on BigBlueButton configuration" do
+  test "overview conditionally displays All-Hands link depending on meeting provider configuration" do
     project = create_project_for(users(:david))
 
-    BigBlueButtonService.stubs(:configured?).returns(true)
+    MeetingProvider.stubs(:configured?).returns(true)
     get user_company_project_overview_url(id: project.id)
     assert_response :success
     assert_match "Project All-Hands", @response.body
 
-    BigBlueButtonService.stubs(:configured?).returns(false)
+    MeetingProvider.stubs(:configured?).returns(false)
     get user_company_project_overview_url(id: project.id)
     assert_response :success
     assert_no_match "Project All-Hands", @response.body
   end
 
-  test "create meeting redirects with alert when BigBlueButton is not configured" do
+  test "create meeting redirects with alert when no meeting provider is configured" do
     project = create_project_for(users(:david))
-    BigBlueButtonService.stubs(:configured?).returns(false)
+    MeetingProvider.stubs(:configured?).returns(false)
 
     post create_meeting_url, params: { project_id: project.id, project_all_hands_meeting: { title: "Standup" } }
 
     assert_redirected_to user_company_project_overview_url(id: project.id)
-    assert_equal "BigBlueButton is not configured.", flash[:alert]
+    assert_equal "No meeting provider is configured.", flash[:alert]
   end
 
-  test "show meeting redirects with alert when BigBlueButton is not configured" do
+  test "show meeting redirects with alert when no meeting provider is configured" do
     project = create_project_for(users(:david))
     meeting = project.project_all_hands_meetings.create!(
       title: "Standup",
@@ -533,12 +533,47 @@ class Users::ProjectsControllerTest < ActionDispatch::IntegrationTest
       moderator_pw: "mod",
       attendee_pw: "att"
     )
-    BigBlueButtonService.stubs(:configured?).returns(false)
+    MeetingProvider.stubs(:configured?).returns(false)
 
     get meeting_url(id: meeting.id, role: "member")
 
     assert_redirected_to user_company_project_overview_url(id: project.id)
-    assert_equal "BigBlueButton is not configured.", flash[:alert]
+    assert_equal "No meeting provider is configured.", flash[:alert]
+  end
+
+  test "create meeting creates Google Meet meeting when Google Meet is active" do
+    project = create_project_for(users(:david))
+    MeetingProvider.stubs(:active_provider).returns(:google)
+    MeetingProvider.stubs(:configured?).returns(true)
+    GoogleMeetingService.stubs(:configured?).returns(true)
+    GoogleMeetingService.expects(:create_meeting).returns({
+      id: "google-evt-1",
+      hangout_link: "https://meet.google.com/test-room-123"
+    })
+
+    post create_meeting_url, params: { project_id: project.id, project_all_hands_meeting: { title: "Daily standup", provider: "google" } }
+
+    created = project.project_all_hands_meetings.last
+    assert_equal "Daily standup", created.title
+    assert_equal "google", created.provider
+    assert_equal "https://meet.google.com/test-room-123", created.join_url
+    assert_redirected_to meeting_url(id: created.id, role: "moderator")
+  end
+
+  test "meeting show redirects to Google Meet join_url for Google Meet meetings" do
+    project = create_project_for(users(:david))
+    meeting = project.project_all_hands_meetings.create!(
+      title: "Daily standup",
+      provider: "google",
+      join_url: "https://meet.google.com/xyz-uvwx-rst",
+      running: true
+    )
+
+    get meeting_url(id: meeting.id, role: "member")
+
+    assert_response :success
+    assert_match "https://meet.google.com/xyz-uvwx-rst", @response.body
+    assert_match "Google Meet", @response.body
   end
 
   test "knowledge" do

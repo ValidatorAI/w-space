@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_050341) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_08_000000) do
   create_table "accounts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "custom_styles"
@@ -527,9 +527,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_050341) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "provider", default: "bbb", null: false
     t.index ["bbb_meeting_id"], name: "index_project_all_hands_meetings_on_bbb_meeting_id", unique: true
     t.index ["position"], name: "index_project_all_hands_meetings_on_position"
     t.index ["project_id"], name: "index_project_all_hands_meetings_on_project_id"
+    t.index ["provider"], name: "index_project_all_hands_meetings_on_provider"
   end
 
   create_table "project_all_hands_takeaways", force: :cascade do |t|

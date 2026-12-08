@@ -181,6 +181,13 @@ function Write-EnvFromDottedKeys {
             'BBB_SECRET' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
             'BBB_MODERATOR_PASSWORD' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
             'BBB_ATTENDEE_PASSWORD' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'MEETING_PROVIDER' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'GOOGLE_MEET_ACCESS_TOKEN' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'GOOGLE_CLIENT_ID' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'GOOGLE_CLIENT_SECRET' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'GOOGLE_REFRESH_TOKEN' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'GOOGLE_CALENDAR_ID' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'GOOGLE_SERVICE_ACCOUNT_KEY' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
         }
     }
 }
@@ -338,6 +345,55 @@ function Set-EnvValue {
     Add-Content -Path $EnvFile -Value "$Key=$Value"
 }
 
+function Configure-GoogleCredentials {
+    if (-not $Host.UI.RawUI) {
+        return
+    }
+
+    $existingToken = Get-EnvValue -Key 'GOOGLE_REFRESH_TOKEN'
+    if (-not [string]::IsNullOrWhiteSpace($existingToken)) {
+        return
+    }
+
+    Write-Host ''
+    Write-Host 'Google Meet (optional): configure Google Meet video conferencing for All-Hands meetings.'
+
+    $response = Read-Host 'Configure Google Meet? [y/N]'
+    if ($response -notmatch '^(y|yes)$') {
+        return
+    }
+
+    if ((-not [string]::IsNullOrWhiteSpace($env:INFISICAL_TOKEN)) -or (-not [string]::IsNullOrWhiteSpace($env:INFISICAL_PROJECT_ID)) -or (Get-Command infisical -ErrorAction SilentlyContinue)) {
+        $useInfisical = Read-Host 'Load Google Meet credentials from Infisical? [Y/n]'
+        if ($useInfisical -match '^(y|yes)$' -or [string]::IsNullOrWhiteSpace($useInfisical)) {
+            $null = Import-InfisicalSecrets
+            $importedToken = Get-EnvValue -Key 'GOOGLE_REFRESH_TOKEN'
+            if (-not [string]::IsNullOrWhiteSpace($importedToken)) {
+                Write-Host 'Google Meet credentials loaded from Infisical.'
+                return
+            }
+            Write-Warning 'Infisical export did not find GOOGLE_REFRESH_TOKEN; proceeding to manual entry.'
+        }
+    }
+
+    $clientId = Read-Host 'Google OAuth Client ID'
+    if (-not [string]::IsNullOrWhiteSpace($clientId)) {
+        Set-EnvValue -Key 'GOOGLE_CLIENT_ID' -Value $clientId.Trim()
+    }
+
+    $clientSecret = Read-Host 'Google OAuth Client Secret'
+    if (-not [string]::IsNullOrWhiteSpace($clientSecret)) {
+        Set-EnvValue -Key 'GOOGLE_CLIENT_SECRET' -Value $clientSecret.Trim()
+    }
+
+    $refreshToken = Read-Host 'Google OAuth Refresh Token'
+    if (-not [string]::IsNullOrWhiteSpace($refreshToken)) {
+        Set-EnvValue -Key 'GOOGLE_REFRESH_TOKEN' -Value $refreshToken.Trim()
+    }
+
+    Set-EnvValue -Key 'GOOGLE_CALENDAR_ID' -Value 'primary'
+}
+
 function Configure-BbbCredentials {
     if (-not $Host.UI.RawUI) {
         return
@@ -403,6 +459,8 @@ $defaults = @(
     @{ Key = 'HERMES_DASHBOARD_PORT'; Value = '8080' },
     @{ Key = 'HERMES_MODEL'; Value = 'hermes' },
     @{ Key = 'HERMES_DEFAULT_PROFILE'; Value = 'delegator' },
+    @{ Key = 'MEETING_PROVIDER'; Value = 'auto' },
+    @{ Key = 'GOOGLE_CALENDAR_ID'; Value = 'primary' },
     @{ Key = 'BBB_SERVER'; Value = 'https://bigbluebutton.example.com/bigbluebutton/' },
     @{ Key = 'BBB_SECRET'; Value = '' },
     @{ Key = 'BBB_MODERATOR_PASSWORD'; Value = 'admin' },
@@ -416,6 +474,7 @@ foreach ($entry in $defaults) {
 }
 
 Configure-InfisicalCredentials
+Configure-GoogleCredentials
 Configure-BbbCredentials
 
 if (-not (Get-EnvValue -Key 'SECRET_KEY_BASE')) {
@@ -460,16 +519,26 @@ if (-not (Get-EnvValue -Key 'VAPID_PUBLIC_KEY') -or -not (Get-EnvValue -Key 'VAP
     Set-OrKeepEnvValue -Key 'VAPID_PRIVATE_KEY' -Value $privateKey
 }
 
+function Write-ProviderSummary {
+    $googleTok = Get-EnvValue -Key 'GOOGLE_REFRESH_TOKEN'
+    if (-not $googleTok) { $googleTok = Get-EnvValue -Key 'GOOGLE_MEET_ACCESS_TOKEN' }
+    $bbbSec = Get-EnvValue -Key 'BBB_SECRET'
+    $bbbServer = Get-EnvValue -Key 'BBB_SERVER'
+
+    if ($googleTok) {
+        Write-Host "Meeting Provider: Google Meet (active)"
+    } elseif ($bbbSec) {
+        Write-Host "Meeting Provider: BigBlueButton (active: $bbbServer)"
+    } else {
+        Write-Host "Meeting Provider: None (All-Hands disabled)"
+    }
+}
+
 if ($DryRun) {
     Write-Host "Dry run only; Docker Compose was not started."
     Write-Host "Env file: $EnvFile"
     Write-Host "Compose file: $ComposeFile"
-    $bbbServer = Get-EnvValue -Key 'BBB_SERVER'
-    if ($bbbServer -and $bbbServer -ne 'https://bigbluebutton.example.com/bigbluebutton/') {
-        Write-Host "BigBlueButton: configured ($bbbServer)"
-    } else {
-        Write-Host "BigBlueButton: default placeholder ($bbbServer)"
-    }
+    Write-ProviderSummary
     return
 }
 
@@ -479,9 +548,4 @@ Write-Host "Starting Docker Compose with generated environment..."
 Write-Host "Env file: $EnvFile"
 Write-Host "App URL: http://localhost:3000"
 Write-Host "Hermes dashboard: http://localhost:8080"
-$bbbServer = Get-EnvValue -Key 'BBB_SERVER'
-if ($bbbServer -and $bbbServer -ne 'https://bigbluebutton.example.com/bigbluebutton/') {
-    Write-Host "BigBlueButton: configured ($bbbServer)"
-} else {
-    Write-Host "BigBlueButton: default placeholder ($bbbServer)"
-}
+Write-ProviderSummary

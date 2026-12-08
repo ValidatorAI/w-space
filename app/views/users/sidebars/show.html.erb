@@ -49,7 +49,7 @@
           ["📌", "Overview"],
           ["📊", "Status"]
         ] %>
-        <% project_actions << ["🗣️", "All-Hands"] if BigBlueButtonService.configured? %>
+        <% project_actions << ["🗣️", "All-Hands"] if MeetingProvider.configured? %>
 
         <% if @projects.any? %>
           <% @projects.each do |project| %>

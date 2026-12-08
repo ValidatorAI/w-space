@@ -52,8 +52,15 @@ The app uses these values at boot time and in the runtime services.
 | `OUTPUT_EVENTS_TOKEN` | Yes for API auth | none | Shared bearer token used for protected API and output-event requests. |
 | `VAPID_PUBLIC_KEY` | Yes for push notifications | none | Public Web Push key sent to browsers. |
 | `VAPID_PRIVATE_KEY` | Yes for push notifications | none | Private Web Push key kept on the server. |
+| `MEETING_PROVIDER` | No | `auto` | Meeting provider mode: `auto` (uses Google Meet if configured, else BBB, else disabled), `google`, `bbb`, or `none` (explicitly disables All-Hands). |
+| `GOOGLE_MEET_ACCESS_TOKEN` | Optional for Google Meet | none | Pre-generated Google OAuth2 access token for Meet. |
+| `GOOGLE_CLIENT_ID` | Optional for Google Meet | none | Google OAuth2 Client ID for Meet / Calendar conference generation. |
+| `GOOGLE_CLIENT_SECRET` | Optional for Google Meet | none | Google OAuth2 Client Secret for Meet. |
+| `GOOGLE_REFRESH_TOKEN` | Optional for Google Meet | none | Google OAuth2 Refresh Token used to automatically fetch and refresh access tokens. |
+| `GOOGLE_CALENDAR_ID` | No | `primary` | Google Calendar ID used to schedule and query Meet conferences. |
+| `GOOGLE_SERVICE_ACCOUNT_KEY` | Optional for Google Meet | none | Google Service Account JSON string or file path for Meet authentication. |
 | `BBB_SERVER` | No | `https://bigbluebutton.example.com/bigbluebutton/` | BigBlueButton server endpoint URL for video conferencing. |
-| `BBB_SECRET` | No (enables All-Hands) | none | BigBlueButton shared secret. When configured and non-empty, enables the project All-Hands hub and video meeting integration. When unset or empty, All-Hands links and pages are hidden and disabled. |
+| `BBB_SECRET` | Optional for BBB | none | BigBlueButton shared secret. When configured and Google Meet is not configured (or `MEETING_PROVIDER=bbb`), enables All-Hands meetings via BBB. If neither Google Meet nor BBB is configured, All-Hands is disabled. |
 | `BBB_MODERATOR_PASSWORD` | No | `admin` | Default BigBlueButton moderator password. |
 | `BBB_ATTENDEE_PASSWORD` | No | `member` | Default BigBlueButton attendee/viewer password. |
 | `APP_VERSION` | No | `0` | Application version label. |
@@ -119,7 +126,17 @@ OUTPUT_WORKSPACE_PROFILE=workspace
 VAPID_PUBLIC_KEY=replace-with-public-key
 VAPID_PRIVATE_KEY=replace-with-private-key
 
-# BigBlueButton (BBB) Video Conferencing & All-Hands (optional)
+# Meeting Provider Selection (optional)
+# Options: auto (Google Meet if configured, else BBB, else disabled), google, bbb, none (disabled)
+MEETING_PROVIDER=auto
+
+# Google Meet Video Conferencing Settings (optional)
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_REFRESH_TOKEN=your-google-refresh-token
+GOOGLE_CALENDAR_ID=primary
+
+# BigBlueButton (BBB) Video Conferencing Settings (optional)
 BBB_SERVER=https://bigbluebutton.example.com/bigbluebutton/
 BBB_SECRET=replace-with-bbb-secret
 BBB_MODERATOR_PASSWORD=admin

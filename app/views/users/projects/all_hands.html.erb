@@ -84,6 +84,19 @@
             <label for="meeting-title" style="display: block; margin-bottom: 8px; font-size: 14px; color: #cbd5e1;">Meeting name</label>
             <%= text_field_tag "project_all_hands_meeting[title]", nil, id: "meeting-title", required: true, placeholder: "Daily standup", style: "width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(15, 23, 42, 0.75); color: white; box-sizing: border-box; margin-bottom: 16px;" %>
 
+            <% if MeetingProvider.available_providers.size > 1 %>
+              <label for="meeting-provider" style="display: block; margin-bottom: 8px; font-size: 14px; color: #cbd5e1;">Meeting provider</label>
+              <%= select_tag "project_all_hands_meeting[provider]",
+                    options_for_select(
+                      MeetingProvider.available_providers.map { |p| [MeetingProvider.provider_label(p), p] },
+                      MeetingProvider.active_provider
+                    ),
+                    id: "meeting-provider",
+                    style: "width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(15, 23, 42, 0.75); color: white; box-sizing: border-box; margin-bottom: 16px;" %>
+            <% else %>
+              <%= hidden_field_tag "project_all_hands_meeting[provider]", MeetingProvider.active_provider %>
+            <% end %>
+
             <div style="display: flex; justify-content: flex-end; gap: 8px;">
               <button type="button" class="btn btn--ghost" onclick="document.getElementById('new-meeting-dialog').close();">Cancel</button>
               <%= f.submit "Start meeting", class: "btn btn--primary" %>

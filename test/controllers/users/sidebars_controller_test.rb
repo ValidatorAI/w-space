@@ -164,7 +164,7 @@ class Users::SidebarsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match channel.name, @response.body
   end
 
-  test "sidebar includes All-Hands link when BigBlueButton is configured" do
+  test "sidebar includes All-Hands link when meeting provider is configured" do
     project = Project.create!(
       name: "AllHands Active",
       path: "/tmp/allhands-active-#{SecureRandom.hex(4)}"
@@ -172,7 +172,7 @@ class Users::SidebarsControllerTest < ActionDispatch::IntegrationTest
     project.project_users.create!(user: users(:david))
     project.ensure_project_room!
 
-    BigBlueButtonService.stubs(:configured?).returns(true)
+    MeetingProvider.stubs(:configured?).returns(true)
 
     get user_sidebar_url
 
@@ -180,7 +180,7 @@ class Users::SidebarsControllerTest < ActionDispatch::IntegrationTest
     assert_select %(a[aria-label="#{project.display_name} All-Hands"]), count: 1
   end
 
-  test "sidebar excludes All-Hands link when BigBlueButton is not configured" do
+  test "sidebar excludes All-Hands link when no meeting provider is configured" do
     project = Project.create!(
       name: "AllHands Inactive",
       path: "/tmp/allhands-inactive-#{SecureRandom.hex(4)}"
@@ -188,7 +188,7 @@ class Users::SidebarsControllerTest < ActionDispatch::IntegrationTest
     project.project_users.create!(user: users(:david))
     project.ensure_project_room!
 
-    BigBlueButtonService.stubs(:configured?).returns(false)
+    MeetingProvider.stubs(:configured?).returns(false)
 
     get user_sidebar_url
 

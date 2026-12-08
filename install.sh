@@ -225,7 +225,7 @@ write_env_from_dotted_keys() {
     raw_key="$(normalize_hermes_dotted_key "$raw_key")"
 
     case "$raw_key" in
-      SECRET_KEY_BASE|HERMES_API_KEY|API_SERVER_KEY|MCP_AUTH_TOKEN|HERMES_BASE_URI|HERMES_STATUS_URI|HERMES_DASHBOARD|HERMES_DASHBOARD_HOST|HERMES_DASHBOARD_PORT|HERMES_MODEL|HERMES_DEFAULT_PROFILE|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY|BBB_SERVER|BBB_SECRET|BBB_MODERATOR_PASSWORD|BBB_ATTENDEE_PASSWORD)
+      SECRET_KEY_BASE|HERMES_API_KEY|API_SERVER_KEY|MCP_AUTH_TOKEN|HERMES_BASE_URI|HERMES_STATUS_URI|HERMES_DASHBOARD|HERMES_DASHBOARD_HOST|HERMES_DASHBOARD_PORT|HERMES_MODEL|HERMES_DEFAULT_PROFILE|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY|BBB_SERVER|BBB_SECRET|BBB_MODERATOR_PASSWORD|BBB_ATTENDEE_PASSWORD|MEETING_PROVIDER|GOOGLE_MEET_ACCESS_TOKEN|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|GOOGLE_REFRESH_TOKEN|GOOGLE_CALENDAR_ID|GOOGLE_SERVICE_ACCOUNT_KEY)
         write_or_keep_env "$raw_key" "$raw_value"
         ;;
     esac
@@ -368,6 +368,52 @@ set_env_value() {
   fi
 }
 
+configure_google_credentials() {
+  local configure_google=""
+  local client_id=""
+  local client_secret=""
+  local refresh_token=""
+
+  if [[ ! -t 0 ]]; then
+    return
+  fi
+
+  if [[ -f "$ENV_FILE" ]] && grep -Eq '^GOOGLE_REFRESH_TOKEN=' "$ENV_FILE" && [[ -n "$(grep -E '^GOOGLE_REFRESH_TOKEN=' "$ENV_FILE" | head -n 1 | cut -d= -f2-)" ]]; then
+    return
+  fi
+
+  echo
+  echo "Google Meet (optional): configure Google Meet video conferencing for All-Hands meetings."
+  read -r -p "Configure Google Meet? [y/N]: " configure_google || configure_google="n"
+  if [[ ! "$configure_google" =~ ^[Yy](es)?$ ]]; then
+    return
+  fi
+
+  if [[ -n "${INFISICAL_TOKEN:-}" || -n "${INFISICAL_PROJECT_ID:-}" ]] || command -v infisical >/dev/null 2>&1; then
+    local use_infisical=""
+    read -r -p "Load Google Meet credentials from Infisical? [Y/n]: " use_infisical || use_infisical="y"
+    if [[ "$use_infisical" =~ ^[Yy](es)?$ || -z "$use_infisical" ]]; then
+      load_infisical_secret_values || true
+      if grep -Eq '^GOOGLE_REFRESH_TOKEN=' "$ENV_FILE" && [[ -n "$(grep -E '^GOOGLE_REFRESH_TOKEN=' "$ENV_FILE" | head -n 1 | cut -d= -f2-)" ]]; then
+        echo "Google Meet credentials loaded from Infisical."
+        return
+      fi
+      echo "Infisical export did not find GOOGLE_REFRESH_TOKEN; proceeding to manual entry." >&2
+    fi
+  fi
+
+  read -r -p "Google OAuth Client ID: " client_id || client_id=""
+  [[ -n "$client_id" ]] && set_env_value "GOOGLE_CLIENT_ID" "$client_id"
+
+  read -r -p "Google OAuth Client Secret: " client_secret || client_secret=""
+  [[ -n "$client_secret" ]] && set_env_value "GOOGLE_CLIENT_SECRET" "$client_secret"
+
+  read -r -p "Google OAuth Refresh Token: " refresh_token || refresh_token=""
+  [[ -n "$refresh_token" ]] && set_env_value "GOOGLE_REFRESH_TOKEN" "$refresh_token"
+
+  set_env_value "GOOGLE_CALENDAR_ID" "primary"
+}
+
 configure_bbb_credentials() {
   local configure_bbb=""
   local server_url=""
@@ -434,12 +480,20 @@ print_generated_summary() {
   echo "Compose file: $COMPOSE_FILE"
   echo "App URL: http://localhost:3000"
   echo "Hermes dashboard: disabled by default (set HERMES_DASHBOARD=true to enable at http://localhost:8080)"
+
+  local google_tok
+  google_tok="$(grep -E '^GOOGLE_REFRESH_TOKEN=|^GOOGLE_MEET_ACCESS_TOKEN=' "$ENV_FILE" 2>/dev/null | head -n 1 | cut -d= -f2-)"
   local bbb_srv
   bbb_srv="$(grep -E '^BBB_SERVER=' "$ENV_FILE" 2>/dev/null | head -n 1 | cut -d= -f2-)"
-  if [[ -n "$bbb_srv" && "$bbb_srv" != "https://bigbluebutton.example.com/bigbluebutton/" ]]; then
-    echo "BigBlueButton: configured ($bbb_srv)"
+  local bbb_sec
+  bbb_sec="$(grep -E '^BBB_SECRET=' "$ENV_FILE" 2>/dev/null | head -n 1 | cut -d= -f2-)"
+
+  if [[ -n "$google_tok" ]]; then
+    echo "Meeting Provider: Google Meet (active)"
+  elif [[ -n "$bbb_sec" ]]; then
+    echo "Meeting Provider: BigBlueButton (active: ${bbb_srv})"
   else
-    echo "BigBlueButton: default placeholder (${bbb_srv:-not set})"
+    echo "Meeting Provider: None (All-Hands disabled)"
   fi
 }
 
@@ -457,12 +511,15 @@ maybe_add_default_env "HERMES_DASHBOARD_HOST" "0.0.0.0"
 maybe_add_default_env "HERMES_DASHBOARD_PORT" "8080"
 maybe_add_default_env "HERMES_MODEL" "hermes"
 maybe_add_default_env "HERMES_DEFAULT_PROFILE" "delegator"
+maybe_add_default_env "MEETING_PROVIDER" "auto"
+maybe_add_default_env "GOOGLE_CALENDAR_ID" "primary"
 maybe_add_default_env "BBB_SERVER" "https://bigbluebutton.example.com/bigbluebutton/"
 maybe_add_default_env "BBB_SECRET" ""
 maybe_add_default_env "BBB_MODERATOR_PASSWORD" "admin"
 maybe_add_default_env "BBB_ATTENDEE_PASSWORD" "member"
 
 configure_infisical_credentials
+configure_google_credentials
 configure_bbb_credentials
 
 if ! grep -Eq '^SECRET_KEY_BASE=' "$ENV_FILE" || [[ -z "$(grep -E '^SECRET_KEY_BASE=' "$ENV_FILE" | head -n 1 | cut -d= -f2-)" ]]; then
