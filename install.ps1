@@ -177,6 +177,10 @@ function Write-EnvFromDottedKeys {
             'HERMES_DEFAULT_PROFILE' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
             'VAPID_PUBLIC_KEY' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
             'VAPID_PRIVATE_KEY' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'BBB_SERVER' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'BBB_SECRET' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'BBB_MODERATOR_PASSWORD' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
+            'BBB_ATTENDEE_PASSWORD' { Set-OrKeepEnvValue -Key $normalizedKey -Value $rawValue.Trim() }
         }
     }
 }
@@ -301,6 +305,90 @@ function Configure-InfisicalCredentials {
     Set-InfisicalAliases -FieldName 'INFISICAL_PROJECT_ENVIRONMENT' -Value $projectEnvironment
 }
 
+function Set-EnvValue {
+    param(
+        [string]$Key,
+        [string]$Value
+    )
+
+    if (-not (Test-Path $EnvFile)) {
+        New-Item -Path $EnvFile -ItemType File -Force | Out-Null
+    }
+
+    $lines = @()
+    if (Test-Path $EnvFile) {
+        $lines = Get-Content -Path $EnvFile
+    }
+
+    $existing = $lines | Where-Object { $_ -match "^$([regex]::Escape($Key))=" }
+    if ($existing) {
+        $updated = @()
+        foreach ($line in $lines) {
+            if ($line -match "^$([regex]::Escape($Key))=") {
+                $updated += "$Key=$Value"
+            }
+            else {
+                $updated += $line
+            }
+        }
+        Set-Content -Path $EnvFile -Value $updated
+        return
+    }
+
+    Add-Content -Path $EnvFile -Value "$Key=$Value"
+}
+
+function Configure-BbbCredentials {
+    if (-not $Host.UI.RawUI) {
+        return
+    }
+
+    $existingSecret = Get-EnvValue -Key 'BBB_SECRET'
+    if (-not [string]::IsNullOrWhiteSpace($existingSecret)) {
+        return
+    }
+
+    Write-Host ''
+    Write-Host 'BigBlueButton (optional): configure video conferencing for All-Hands meetings.'
+
+    $response = Read-Host 'Configure BigBlueButton? [y/N]'
+    if ($response -notmatch '^(y|yes)$') {
+        return
+    }
+
+    if ((-not [string]::IsNullOrWhiteSpace($env:INFISICAL_TOKEN)) -or (-not [string]::IsNullOrWhiteSpace($env:INFISICAL_PROJECT_ID)) -or (Get-Command infisical -ErrorAction SilentlyContinue)) {
+        $useInfisical = Read-Host 'Load BigBlueButton credentials from Infisical? [Y/n]'
+        if ($useInfisical -match '^(y|yes)$' -or [string]::IsNullOrWhiteSpace($useInfisical)) {
+            $null = Import-InfisicalSecrets
+            $importedSecret = Get-EnvValue -Key 'BBB_SECRET'
+            if (-not [string]::IsNullOrWhiteSpace($importedSecret)) {
+                Write-Host 'BigBlueButton credentials loaded from Infisical.'
+                return
+            }
+            Write-Warning 'Infisical export did not find BBB_SECRET; proceeding to manual entry.'
+        }
+    }
+
+    $currentServer = Get-EnvValue -Key 'BBB_SERVER'
+    if ([string]::IsNullOrWhiteSpace($currentServer)) {
+        $currentServer = 'https://bigbluebutton.example.com/bigbluebutton/'
+    }
+
+    $serverUrl = Read-OptionalValue -Prompt 'BigBlueButton Server URL' -Default $currentServer
+    Set-EnvValue -Key 'BBB_SERVER' -Value $serverUrl
+
+    $secret = Read-Host 'BigBlueButton Shared Secret'
+    if (-not [string]::IsNullOrWhiteSpace($secret)) {
+        Set-EnvValue -Key 'BBB_SECRET' -Value $secret.Trim()
+    }
+
+    $modPw = Read-OptionalValue -Prompt 'BigBlueButton Moderator Password' -Default 'admin'
+    Set-EnvValue -Key 'BBB_MODERATOR_PASSWORD' -Value $modPw
+
+    $attPw = Read-OptionalValue -Prompt 'BigBlueButton Attendee Password' -Default 'member'
+    Set-EnvValue -Key 'BBB_ATTENDEE_PASSWORD' -Value $attPw
+}
+
 if (-not (Test-Path $EnvFile)) {
     New-Item -Path $EnvFile -ItemType File -Force | Out-Null
 }
@@ -314,7 +402,11 @@ $defaults = @(
     @{ Key = 'HERMES_DASHBOARD_HOST'; Value = '0.0.0.0' },
     @{ Key = 'HERMES_DASHBOARD_PORT'; Value = '8080' },
     @{ Key = 'HERMES_MODEL'; Value = 'hermes' },
-    @{ Key = 'HERMES_DEFAULT_PROFILE'; Value = 'delegator' }
+    @{ Key = 'HERMES_DEFAULT_PROFILE'; Value = 'delegator' },
+    @{ Key = 'BBB_SERVER'; Value = 'https://bigbluebutton.example.com/bigbluebutton/' },
+    @{ Key = 'BBB_SECRET'; Value = '' },
+    @{ Key = 'BBB_MODERATOR_PASSWORD'; Value = 'admin' },
+    @{ Key = 'BBB_ATTENDEE_PASSWORD'; Value = 'member' }
 )
 
 foreach ($entry in $defaults) {
@@ -324,6 +416,7 @@ foreach ($entry in $defaults) {
 }
 
 Configure-InfisicalCredentials
+Configure-BbbCredentials
 
 if (-not (Get-EnvValue -Key 'SECRET_KEY_BASE')) {
     Set-OrKeepEnvValue -Key 'SECRET_KEY_BASE' -Value (New-RandomToken -Bytes 64)
@@ -371,6 +464,12 @@ if ($DryRun) {
     Write-Host "Dry run only; Docker Compose was not started."
     Write-Host "Env file: $EnvFile"
     Write-Host "Compose file: $ComposeFile"
+    $bbbServer = Get-EnvValue -Key 'BBB_SERVER'
+    if ($bbbServer -and $bbbServer -ne 'https://bigbluebutton.example.com/bigbluebutton/') {
+        Write-Host "BigBlueButton: configured ($bbbServer)"
+    } else {
+        Write-Host "BigBlueButton: default placeholder ($bbbServer)"
+    }
     return
 }
 
@@ -380,3 +479,9 @@ Write-Host "Starting Docker Compose with generated environment..."
 Write-Host "Env file: $EnvFile"
 Write-Host "App URL: http://localhost:3000"
 Write-Host "Hermes dashboard: http://localhost:8080"
+$bbbServer = Get-EnvValue -Key 'BBB_SERVER'
+if ($bbbServer -and $bbbServer -ne 'https://bigbluebutton.example.com/bigbluebutton/') {
+    Write-Host "BigBlueButton: configured ($bbbServer)"
+} else {
+    Write-Host "BigBlueButton: default placeholder ($bbbServer)"
+}

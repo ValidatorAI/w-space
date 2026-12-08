@@ -44,6 +44,10 @@ services:
       MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:-replace-me}"
       VAPID_PUBLIC_KEY: "${VAPID_PUBLIC_KEY:-}"
       VAPID_PRIVATE_KEY: "${VAPID_PRIVATE_KEY:-}"
+      BBB_SERVER: "${BBB_SERVER:-https://bigbluebutton.example.com/bigbluebutton/}"
+      BBB_SECRET: "${BBB_SECRET:-}"
+      BBB_MODERATOR_PASSWORD: "${BBB_MODERATOR_PASSWORD:-admin}"
+      BBB_ATTENDEE_PASSWORD: "${BBB_ATTENDEE_PASSWORD:-member}"
     ports:
       - "3000:3000"
     volumes:

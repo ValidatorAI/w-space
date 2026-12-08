@@ -225,7 +225,7 @@ write_env_from_dotted_keys() {
     raw_key="$(normalize_hermes_dotted_key "$raw_key")"
 
     case "$raw_key" in
-      SECRET_KEY_BASE|HERMES_API_KEY|API_SERVER_KEY|MCP_AUTH_TOKEN|HERMES_BASE_URI|HERMES_STATUS_URI|HERMES_DASHBOARD|HERMES_DASHBOARD_HOST|HERMES_DASHBOARD_PORT|HERMES_MODEL|HERMES_DEFAULT_PROFILE|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY)
+      SECRET_KEY_BASE|HERMES_API_KEY|API_SERVER_KEY|MCP_AUTH_TOKEN|HERMES_BASE_URI|HERMES_STATUS_URI|HERMES_DASHBOARD|HERMES_DASHBOARD_HOST|HERMES_DASHBOARD_PORT|HERMES_MODEL|HERMES_DEFAULT_PROFILE|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY|BBB_SERVER|BBB_SECRET|BBB_MODERATOR_PASSWORD|BBB_ATTENDEE_PASSWORD)
         write_or_keep_env "$raw_key" "$raw_value"
         ;;
     esac
@@ -358,12 +358,89 @@ prompt_for_missing_mcp_token() {
   done
 }
 
+set_env_value() {
+  local key="$1"
+  local value="$2"
+  if [[ -f "$ENV_FILE" ]] && grep -Eq "^${key}=" "$ENV_FILE"; then
+    sed -i.bak -E "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+}
+
+configure_bbb_credentials() {
+  local configure_bbb=""
+  local server_url=""
+  local secret=""
+  local mod_pw=""
+  local att_pw=""
+
+  if [[ ! -t 0 ]]; then
+    return
+  fi
+
+  if [[ -f "$ENV_FILE" ]] && grep -Eq '^BBB_SECRET=' "$ENV_FILE" && [[ -n "$(grep -E '^BBB_SECRET=' "$ENV_FILE" | head -n 1 | cut -d= -f2-)" ]]; then
+    return
+  fi
+
+  echo
+  echo "BigBlueButton (optional): configure video conferencing for All-Hands meetings."
+  read -r -p "Configure BigBlueButton? [y/N]: " configure_bbb || configure_bbb="n"
+  if [[ ! "$configure_bbb" =~ ^[Yy](es)?$ ]]; then
+    return
+  fi
+
+  if [[ -n "${INFISICAL_TOKEN:-}" || -n "${INFISICAL_PROJECT_ID:-}" ]] || command -v infisical >/dev/null 2>&1; then
+    local use_infisical=""
+    read -r -p "Load BigBlueButton credentials from Infisical? [Y/n]: " use_infisical || use_infisical="y"
+    if [[ "$use_infisical" =~ ^[Yy](es)?$ || -z "$use_infisical" ]]; then
+      load_infisical_secret_values || true
+      if grep -Eq '^BBB_SECRET=' "$ENV_FILE" && [[ -n "$(grep -E '^BBB_SECRET=' "$ENV_FILE" | head -n 1 | cut -d= -f2-)" ]]; then
+        echo "BigBlueButton credentials loaded from Infisical."
+        return
+      fi
+      echo "Infisical export did not find BBB_SECRET; proceeding to manual entry." >&2
+    fi
+  fi
+
+  local current_server="https://bigbluebutton.example.com/bigbluebutton/"
+  if [[ -f "$ENV_FILE" ]] && grep -Eq '^BBB_SERVER=' "$ENV_FILE"; then
+    local existing_server
+    existing_server="$(grep -E '^BBB_SERVER=' "$ENV_FILE" | head -n 1 | cut -d= -f2-)"
+    [[ -n "$existing_server" ]] && current_server="$existing_server"
+  fi
+
+  read -r -p "BigBlueButton Server URL [${current_server}]: " server_url || server_url=""
+  server_url="${server_url:-$current_server}"
+  set_env_value "BBB_SERVER" "$server_url"
+
+  read -r -p "BigBlueButton Shared Secret: " secret || secret=""
+  if [[ -n "$secret" ]]; then
+    set_env_value "BBB_SECRET" "$secret"
+  fi
+
+  read -r -p "BigBlueButton Moderator Password [admin]: " mod_pw || mod_pw=""
+  mod_pw="${mod_pw:-admin}"
+  set_env_value "BBB_MODERATOR_PASSWORD" "$mod_pw"
+
+  read -r -p "BigBlueButton Attendee Password [member]: " att_pw || att_pw=""
+  att_pw="${att_pw:-member}"
+  set_env_value "BBB_ATTENDEE_PASSWORD" "$att_pw"
+}
+
 print_generated_summary() {
   echo
   echo "Generated/validated env file: $ENV_FILE"
   echo "Compose file: $COMPOSE_FILE"
   echo "App URL: http://localhost:3000"
   echo "Hermes dashboard: disabled by default (set HERMES_DASHBOARD=true to enable at http://localhost:8080)"
+  local bbb_srv
+  bbb_srv="$(grep -E '^BBB_SERVER=' "$ENV_FILE" 2>/dev/null | head -n 1 | cut -d= -f2-)"
+  if [[ -n "$bbb_srv" && "$bbb_srv" != "https://bigbluebutton.example.com/bigbluebutton/" ]]; then
+    echo "BigBlueButton: configured ($bbb_srv)"
+  else
+    echo "BigBlueButton: default placeholder (${bbb_srv:-not set})"
+  fi
 }
 
 mkdir -p "$SCRIPT_DIR"
@@ -380,8 +457,13 @@ maybe_add_default_env "HERMES_DASHBOARD_HOST" "0.0.0.0"
 maybe_add_default_env "HERMES_DASHBOARD_PORT" "8080"
 maybe_add_default_env "HERMES_MODEL" "hermes"
 maybe_add_default_env "HERMES_DEFAULT_PROFILE" "delegator"
+maybe_add_default_env "BBB_SERVER" "https://bigbluebutton.example.com/bigbluebutton/"
+maybe_add_default_env "BBB_SECRET" ""
+maybe_add_default_env "BBB_MODERATOR_PASSWORD" "admin"
+maybe_add_default_env "BBB_ATTENDEE_PASSWORD" "member"
 
 configure_infisical_credentials
+configure_bbb_credentials
 
 if ! grep -Eq '^SECRET_KEY_BASE=' "$ENV_FILE" || [[ -z "$(grep -E '^SECRET_KEY_BASE=' "$ENV_FILE" | head -n 1 | cut -d= -f2-)" ]]; then
   SECRET_KEY_BASE="$(openssl rand -base64 64 2>/dev/null | tr -d '\n' || ruby -e 'require "securerandom"; puts SecureRandom.base64(64)')"
