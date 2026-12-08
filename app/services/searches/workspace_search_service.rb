@@ -191,14 +191,20 @@ module Searches
         routes = Rails.application.routes.url_helpers
         type_name = type.to_s
 
+        all_hands_target = if BigBlueButtonService.configured?
+          :user_company_project_all_hands_path
+        else
+          :user_company_project_overview_path
+        end
+
         route_map = {
           "project" => :user_company_project_overview_path,
           "todo" => :user_company_project_status_path,
           "task" => :user_company_project_status_path,
           "milestone" => :user_company_project_status_path,
-          "all_hands_decision" => :user_company_project_all_hands_path,
-          "all_hands_action_item" => :user_company_project_all_hands_path,
-          "all_hands_takeaway" => :user_company_project_all_hands_path,
+          "all_hands_decision" => all_hands_target,
+          "all_hands_action_item" => all_hands_target,
+          "all_hands_takeaway" => all_hands_target,
           "knowledge" => :user_company_project_knowledge_path,
           "knowledge_activity" => :user_company_project_knowledge_path,
           "note" => :user_company_project_knowledge_path,

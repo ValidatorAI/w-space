@@ -163,4 +163,36 @@ class Users::SidebarsControllerTest < ActionDispatch::IntegrationTest
     assert_select %(a[aria-label="#{project.display_name} Knowledge"]), count: 0
     assert_no_match channel.name, @response.body
   end
+
+  test "sidebar includes All-Hands link when BigBlueButton is configured" do
+    project = Project.create!(
+      name: "AllHands Active",
+      path: "/tmp/allhands-active-#{SecureRandom.hex(4)}"
+    )
+    project.project_users.create!(user: users(:david))
+    project.ensure_project_room!
+
+    BigBlueButtonService.stubs(:configured?).returns(true)
+
+    get user_sidebar_url
+
+    assert_response :success
+    assert_select %(a[aria-label="#{project.display_name} All-Hands"]), count: 1
+  end
+
+  test "sidebar excludes All-Hands link when BigBlueButton is not configured" do
+    project = Project.create!(
+      name: "AllHands Inactive",
+      path: "/tmp/allhands-inactive-#{SecureRandom.hex(4)}"
+    )
+    project.project_users.create!(user: users(:david))
+    project.ensure_project_room!
+
+    BigBlueButtonService.stubs(:configured?).returns(false)
+
+    get user_sidebar_url
+
+    assert_response :success
+    assert_select %(a[aria-label="#{project.display_name} All-Hands"]), count: 0
+  end
 end

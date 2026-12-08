@@ -47,9 +47,9 @@
       <div class="sidebar-projects__list flex flex-column gap">
         <% project_actions = [
           ["📌", "Overview"],
-          ["📊", "Status"],
-          ["🗣️", "All-Hands"]
+          ["📊", "Status"]
         ] %>
+        <% project_actions << ["🗣️", "All-Hands"] if BigBlueButtonService.configured? %>
 
         <% if @projects.any? %>
           <% @projects.each do |project| %>

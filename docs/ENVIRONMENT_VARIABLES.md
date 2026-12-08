@@ -52,6 +52,10 @@ The app uses these values at boot time and in the runtime services.
 | `OUTPUT_EVENTS_TOKEN` | Yes for API auth | none | Shared bearer token used for protected API and output-event requests. |
 | `VAPID_PUBLIC_KEY` | Yes for push notifications | none | Public Web Push key sent to browsers. |
 | `VAPID_PRIVATE_KEY` | Yes for push notifications | none | Private Web Push key kept on the server. |
+| `BBB_SERVER` | No | `https://bigbluebutton.example.com/bigbluebutton/` | BigBlueButton server endpoint URL for video conferencing. |
+| `BBB_SECRET` | No (enables All-Hands) | none | BigBlueButton shared secret. When configured and non-empty, enables the project All-Hands hub and video meeting integration. When unset or empty, All-Hands links and pages are hidden and disabled. |
+| `BBB_MODERATOR_PASSWORD` | No | `admin` | Default BigBlueButton moderator password. |
+| `BBB_ATTENDEE_PASSWORD` | No | `member` | Default BigBlueButton attendee/viewer password. |
 | `APP_VERSION` | No | `0` | Application version label. |
 | `GIT_REVISION` | No | none | Git SHA used in app metadata and release info. |
 | `RAILS_MASTER_KEY` | Yes in production if using credentials | none | Required when Rails encrypted credentials are used. |
@@ -114,6 +118,12 @@ OUTPUT_WORKSPACE_PROFILE=workspace
 # VAPID Web Push keys
 VAPID_PUBLIC_KEY=replace-with-public-key
 VAPID_PRIVATE_KEY=replace-with-private-key
+
+# BigBlueButton (BBB) Video Conferencing & All-Hands (optional)
+BBB_SERVER=https://bigbluebutton.example.com/bigbluebutton/
+BBB_SECRET=replace-with-bbb-secret
+BBB_MODERATOR_PASSWORD=admin
+BBB_ATTENDEE_PASSWORD=member
 ```
 
 ---

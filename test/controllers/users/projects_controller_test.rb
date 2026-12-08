@@ -491,6 +491,56 @@ class Users::ProjectsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "all hands redirects to overview when BigBlueButton is not configured" do
+    project = create_project_for(users(:david))
+    BigBlueButtonService.stubs(:configured?).returns(false)
+
+    get user_company_project_all_hands_url(id: project.id)
+
+    assert_redirected_to user_company_project_overview_url(id: project.id)
+    assert_equal "All-Hands is disabled because BigBlueButton is not configured.", flash[:alert]
+  end
+
+  test "overview conditionally displays All-Hands link depending on BigBlueButton configuration" do
+    project = create_project_for(users(:david))
+
+    BigBlueButtonService.stubs(:configured?).returns(true)
+    get user_company_project_overview_url(id: project.id)
+    assert_response :success
+    assert_match "Project All-Hands", @response.body
+
+    BigBlueButtonService.stubs(:configured?).returns(false)
+    get user_company_project_overview_url(id: project.id)
+    assert_response :success
+    assert_no_match "Project All-Hands", @response.body
+  end
+
+  test "create meeting redirects with alert when BigBlueButton is not configured" do
+    project = create_project_for(users(:david))
+    BigBlueButtonService.stubs(:configured?).returns(false)
+
+    post create_meeting_url, params: { project_id: project.id, project_all_hands_meeting: { title: "Standup" } }
+
+    assert_redirected_to user_company_project_overview_url(id: project.id)
+    assert_equal "BigBlueButton is not configured.", flash[:alert]
+  end
+
+  test "show meeting redirects with alert when BigBlueButton is not configured" do
+    project = create_project_for(users(:david))
+    meeting = project.project_all_hands_meetings.create!(
+      title: "Standup",
+      bbb_meeting_id: "local-#{SecureRandom.hex(6)}",
+      moderator_pw: "mod",
+      attendee_pw: "att"
+    )
+    BigBlueButtonService.stubs(:configured?).returns(false)
+
+    get meeting_url(id: meeting.id, role: "member")
+
+    assert_redirected_to user_company_project_overview_url(id: project.id)
+    assert_equal "BigBlueButton is not configured.", flash[:alert]
+  end
+
   test "knowledge" do
     project = create_project_for(users(:david))
     project.notes.create!(

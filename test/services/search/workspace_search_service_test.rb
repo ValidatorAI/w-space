@@ -53,4 +53,22 @@ class Searches::WorkspaceSearchServiceTest < ActiveSupport::TestCase
     assert_not_equal "#", todo_result[:url]
     assert_match %r{/company/projects/#{project.id}/status$}, todo_result[:url]
   end
+
+  test "all-hands search results link to all-hands when BBB configured, and fallback to overview when unconfigured" do
+    project = Project.create!(name: "Sync rollout", path: "/tmp/sync-rollout", slug: "sync-rollout", short_code: "SR")
+    users(:david).projects << project
+    project.project_all_hands_action_items.create!(title: "Coordinate launch party", assignee_name: "David")
+
+    BigBlueButtonService.stubs(:configured?).returns(true)
+    results = Searches::WorkspaceSearchService.new(user: users(:david), query: "party", page: 1, per_page: 10).call
+    item_result = results.find { |result| result[:type] == "all_hands_action_item" }
+    assert_not_nil item_result
+    assert_match %r{/company/projects/#{project.id}/all-hands$}, item_result[:url]
+
+    BigBlueButtonService.stubs(:configured?).returns(false)
+    results = Searches::WorkspaceSearchService.new(user: users(:david), query: "party", page: 1, per_page: 10).call
+    item_result = results.find { |result| result[:type] == "all_hands_action_item" }
+    assert_not_nil item_result
+    assert_match %r{/company/projects/#{project.id}/overview$}, item_result[:url]
+  end
 end

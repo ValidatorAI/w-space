@@ -8,6 +8,7 @@ class Users::ProjectsController < ApplicationController
   before_action :ensure_permission_to_create_projects, only: %i[ new create ]
   before_action :set_project, only: %i[ overview status all_hands knowledge knowledge_file ]
   before_action :redirect_if_project_archived, only: %i[ overview status all_hands knowledge knowledge_file ]
+  before_action :ensure_all_hands_enabled, only: :all_hands
 
   def new
     @project = Project.new(private: false)
@@ -231,6 +232,17 @@ class Users::ProjectsController < ApplicationController
 
       respond_to do |format|
         format.html { redirect_to root_url, alert: message }
+        format.any { head :not_found }
+      end
+    end
+
+    def ensure_all_hands_enabled
+      return if BigBlueButtonService.configured?
+
+      message = "All-Hands is disabled because BigBlueButton is not configured."
+
+      respond_to do |format|
+        format.html { redirect_to user_company_project_overview_path(user_id: "me", id: @project.id), alert: message }
         format.any { head :not_found }
       end
     end

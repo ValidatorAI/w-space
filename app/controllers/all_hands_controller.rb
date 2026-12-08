@@ -1,4 +1,5 @@
 class AllHandsController < ApplicationController
+  before_action :ensure_bbb_configured
   before_action :set_meeting, only: :show
 
   def show
@@ -28,6 +29,19 @@ class AllHandsController < ApplicationController
   end
 
   private
+    def ensure_bbb_configured
+      return if BigBlueButtonService.configured?
+
+      project_id = params[:project_id] || ProjectAllHandsMeeting.find_by(id: params[:id])&.project_id
+      target = if project_id.present?
+        user_company_project_overview_path(user_id: "me", id: project_id)
+      else
+        root_path
+      end
+
+      redirect_to target, alert: "BigBlueButton is not configured."
+    end
+
     def set_meeting
       @meeting = ProjectAllHandsMeeting.find(params[:id])
     end

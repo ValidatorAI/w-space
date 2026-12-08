@@ -253,9 +253,11 @@
                   <span>📊</span>
                   <span>Project Status &amp; Alignment</span>
                 <% end %>
-                <%= link_to user_company_project_all_hands_path(user_id: "me", id: @project.id), class: "project-overview-link" do %>
-                  <span>🗣️</span>
-                  <span>Project All-Hands</span>
+                <% if BigBlueButtonService.configured? %>
+                  <%= link_to user_company_project_all_hands_path(user_id: "me", id: @project.id), class: "project-overview-link" do %>
+                    <span>🗣️</span>
+                    <span>Project All-Hands</span>
+                  <% end %>
                 <% end %>
                 <%= link_to user_company_project_knowledge_path(user_id: "me", id: @project.id), class: "project-overview-link" do %>
                   <span>🧠</span>

@@ -139,4 +139,19 @@ class BigBlueButtonServiceTest < ActiveSupport::TestCase
     assert_equal "SUCCESS", result[:returncode]
     assert_includes result[:request_url], "/api/getMeetings"
   end
+
+  test "configured? returns true only when BBB_SECRET is present" do
+    original_secret = ENV["BBB_SECRET"]
+
+    ENV["BBB_SECRET"] = "some-secret"
+    assert_equal true, BigBlueButtonService.configured?
+
+    ENV["BBB_SECRET"] = ""
+    assert_equal false, BigBlueButtonService.configured?
+
+    ENV["BBB_SECRET"] = nil
+    assert_equal false, BigBlueButtonService.configured?
+  ensure
+    ENV["BBB_SECRET"] = original_secret
+  end
 end

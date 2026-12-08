@@ -66,6 +66,8 @@ class ProjectAllHandsMeeting < ApplicationRecord
   end
 
   def self.current_running_for(project)
+    return project.project_all_hands_meetings.none unless BigBlueButtonService.configured?
+
     response = BigBlueButtonService.get_all_meetings
     remote_meetings = extract_remote_meetings(response)
     project_prefix = "#{project.display_name.to_s.strip} - "

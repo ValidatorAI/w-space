@@ -5,6 +5,10 @@ require "uri"
 
 class BigBlueButtonService
   class << self
+    def configured?
+      bbb_secret.present?
+    end
+
     def create_meeting(name:, meeting_id:, moderator_pw: nil, attendee_pw: nil, record: false, welcome: nil, **extra)
       params = {
         name: name,
